@@ -1,0 +1,14 @@
+{
+  "seed": 0,
+  "steps": 3000,
+  "err_carried_8b_a099": 0.03764,
+  "err_read_8b_a099": 0.005374,
+  "ratio_8b_a099": 7.003,
+  "ratio_4b_a099": 7.627,
+  "ref_ratio_a099": 7.089,
+  "ratio_8b_a09": 2.293,
+  "ratio_4b_a09": 2.209,
+  "ref_ratio_a09": 2.294,
+  "max_ratio_8b": 9.84,
+  "max_ratio_4b": 17.91
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How Rounding Error Piles Up in a Carried SSM State</title>
+<style>
+body{font:17px/1.55 Georgia,serif;max-width:760px;margin:2.2rem auto;padding:0 1rem;color:#111}
+h1{font-size:1.7rem;margin-bottom:.2rem}h2{font-size:1.15rem;margin-top:2rem;border-bottom:1px solid #ccc}
+table{border-collapse:collapse}td{border:1px solid #bbb;padding:.25rem .6rem;font:15px ui-monospace,Menlo,monospace}
+img,video{max-width:100%;height:auto}.note{background:#f4f4f4;padding:.7rem 1rem;border-left:4px solid #999}
+a{color:#0b4f9c}footer{margin-top:2.5rem;color:#555;font-size:.9rem}
+</style></head><body>
+<h1>How Rounding Error Piles Up in a Carried SSM State</h1>
+<p>A toy sweep on synthetic data showing how much more output error appears when a rounded SSM state is fed back into later updates than when only a read copy is rounded, across decay rates and bit widths.</p>
+<p class="note">A small toy illustration on synthetic data. Inspired by Liou et al., ReplaySSM: Cache SSM Inputs, Not State (arXiv:2610.13778).
+It is not a reproduction of that paper and does not use its data or results.</p>
+<h2>What the demo does</h2><p>The demo runs a scalar-decay linear recurrence (S_t = a S_{t-1} + v_t k_t^T, o_t = S_t q_t) on synthetic Gaussian inputs with fixed seeds, using 4 heads of 32 by 32 state. It compares two placements of the same per-row absmax round-to-nearest quantizer. In one, the rounded state is carried into the next update. In the other, an exact float64 state is kept and only a copy used to read the output is rounded. It sweeps the decay a over six values (memory length 1/(1-a) from 5 to 200) at 8 and 4 bits, and reports the tail-averaged relative output error of each placement and their ratio. It plots that ratio next to a simple independent-error reference, 1/sqrt(1-a^2), plus a per-step error trace at a = 0.99 and 8 bits. Round to nearest can also stop a small decay from taking effect, so the measured ratio is free to differ from the reference, and the README says so. All numbers come from the code when it runs. Nothing here compares against or reproduces any published result.</p>
+<h2>What it showed (synthetic data, one toy setup)</h2>
+<table><tr><td>Random seed</td><td>0</td></tr><tr><td>Number of recurrence steps</td><td>3000</td></tr><tr><td>Relative error, carried state, 8-bit, decay 0.99</td><td>0.03764</td></tr><tr><td>Relative error, read copy only, 8-bit, decay 0.99</td><td>0.005374</td></tr><tr><td>Error ratio (carried / read), 8-bit, decay 0.99</td><td>7.003</td></tr><tr><td>Error ratio (carried / read), 4-bit, decay 0.99</td><td>7.627</td></tr><tr><td>Reference ratio 1/sqrt(1-a^2), decay 0.99</td><td>7.089</td></tr><tr><td>Error ratio (carried / read), 8-bit, decay 0.9</td><td>2.293</td></tr><tr><td>Error ratio (carried / read), 4-bit, decay 0.9</td><td>2.209</td></tr><tr><td>Reference ratio 1/sqrt(1-a^2), decay 0.9</td><td>2.294</td></tr><tr><td>Largest error ratio over the sweep, 8-bit</td><td>9.84</td></tr><tr><td>Largest error ratio over the sweep, 4-bit</td><td>17.91</td></tr></table>
+<ul><li>In this toy run at 8 bits, carrying the rounded state gave more output error than rounding only a read copy at every decay tested, with the ratio rising from 1.67 at alpha 0.800 to 9.84 at alpha 0.995.</li><li>At 8 bits the measured ratio stayed close to the simple independent-error reference 1/sqrt(1-a^2), for example 7.00 against 7.09 at alpha 0.990.</li><li>The read-copy error barely moved with decay, staying between 5.37e-03 and 5.56e-03 at 8 bits and between 9.70e-02 and 1.01e-01 at 4 bits, while the carried error grew as memory got longer.</li><li>At 4 bits and long memory the ratio moved away from the reference, reaching 17.91 at alpha 0.995 against a reference of 10.01. The README notes that round to nearest can stop a small decay from taking effect, which is one possible reason.</li></ul>
+<p><img src="figure.png" alt="Figure from the demo run (synthetic data)"></p>
+
+<h2>Limits</h2><ul><li>All inputs are synthetic Gaussian data the code generates, from one seed (seed 0) and 3000 steps, so the numbers may shift with other seeds.</li><li>The model is a bare scalar-decay recurrence with 4 heads of 32 by 32 state and one simple quantizer, not a trained model or the paper&#x27;s own setup or data.</li><li>This is a toy illustration of the idea only. It does not test, reproduce or compare against any method or result in the paper.</li></ul>
+<h2>A small project we could try</h2>
+<p><strong>Which SSM heads are most sensitive to carried state rounding</strong>. In decaying SSM recurrences, how much does rounding a carried state amplify output error compared with rounding only a read copy, as a function of decay, bit width and rounding mode? Does a simple decay-based picture predict which real Mamba-2 and Gated DeltaNet heads are most sensitive?</p>
+<ol><li>Week 1: extend the toy to Gated DeltaNet style delta updates and stochastic rounding, then map error amplification over decay and bit width.</li><li>Week 2: log per-head decay values and state statistics from one open hybrid model on a small prompt set, and place heads on the toy map.</li><li>Week 3: offline in PyTorch, measure carried versus read-copy rounding error on those real layer states at a few bit widths.</li><li>Week 4: write a short note comparing toy predictions with measured per-head errors, including the cases where the toy picture fails.</li></ol>
+<p><a href="proposal.pdf">Proposal as a one-page PDF</a></p>
+<h2>Code</h2><p><a href="https://github.com/aarushkandukoori/ssm-state-rounding-reentry-3778">https://github.com/aarushkandukoori/ssm-state-rounding-reentry-3778</a> (MIT license). Run it with
+<code>python3 src/run_demo.py</code>.</p>
+<footer>Made by Aarush Kandukoori, Carnegie Mellon University. Contact: akanduko@andrew.cmu.edu</footer>
+</body></html>
